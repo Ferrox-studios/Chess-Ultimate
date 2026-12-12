@@ -1,0 +1,401 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Public player profile for Chess Ultimate containing username and rating statistics (zero PII).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "usernameLower": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-z0-9_]+$"
+        },
+        "elo": {
+          "type": "integer"
+        },
+        "peakElo": {
+          "type": "integer"
+        },
+        "gamesPlayed": {
+          "type": "integer"
+        },
+        "wins": {
+          "type": "integer"
+        },
+        "draws": {
+          "type": "integer"
+        },
+        "losses": {
+          "type": "integer"
+        },
+        "beatenBotIds": {
+          "type": "array"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "username",
+        "usernameLower",
+        "elo",
+        "peakElo",
+        "gamesPlayed",
+        "wins",
+        "draws",
+        "losses",
+        "beatenBotIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UsernameClaim": {
+      "title": "UsernameClaim",
+      "description": "Unique lowercase username reservation mapping a username to a Firebase UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "username", "createdAt"]
+    },
+    "MatchRecord": {
+      "title": "MatchRecord",
+      "description": "Completed chess game record owned by a player for Match History and Game Analysis.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "opponentName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "opponentType": {
+          "type": "string",
+          "enum": ["bot", "friend"]
+        },
+        "opponentElo": {
+          "type": "integer"
+        },
+        "playerColor": {
+          "type": "string",
+          "enum": ["w", "b"]
+        },
+        "result": {
+          "type": "string",
+          "enum": ["win", "draw", "loss"]
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "eloBefore": {
+          "type": "integer"
+        },
+        "eloAfter": {
+          "type": "integer"
+        },
+        "delta": {
+          "type": "integer"
+        },
+        "movesStr": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "movesCount": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerUid",
+        "opponentName",
+        "opponentType",
+        "opponentElo",
+        "playerColor",
+        "result",
+        "reason",
+        "eloBefore",
+        "eloAfter",
+        "delta",
+        "movesStr",
+        "movesCount",
+        "createdAt"
+      ]
+    },
+    "Friendship": {
+      "title": "Friendship",
+      "description": "Friend request or accepted friendship between two registered players.",
+      "type": "object",
+      "properties": {
+        "user1Uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "user2Uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "user1Username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "user2Username": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "participants": {
+          "type": "array"
+        },
+        "requesterUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recipientUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "accepted"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "user1Uid",
+        "user2Uid",
+        "user1Username",
+        "user2Username",
+        "participants",
+        "requesterUid",
+        "recipientUid",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FriendGame": {
+      "title": "FriendGame",
+      "description": "Real-time multiplayer chess game between two accepted friends.",
+      "type": "object",
+      "properties": {
+        "creatorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "opponentUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "friendshipId": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 260,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "participants": {
+          "type": "array"
+        },
+        "whiteUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "blackUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "whiteUsername": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "blackUsername": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 20,
+          "pattern": "^[a-zA-Z0-9_]+$"
+        },
+        "whiteElo": {
+          "type": "integer"
+        },
+        "blackElo": {
+          "type": "integer"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["invited", "active", "finished", "declined"]
+        },
+        "fen": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 150
+        },
+        "turn": {
+          "type": "string",
+          "enum": ["w", "b"]
+        },
+        "movesStr": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "lastMoveFrom": {
+          "type": "string",
+          "maxLength": 4
+        },
+        "lastMoveTo": {
+          "type": "string",
+          "maxLength": 4
+        },
+        "timeControlId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 24
+        },
+        "whiteTimeMs": {
+          "type": "number"
+        },
+        "blackTimeMs": {
+          "type": "number"
+        },
+        "winnerUid": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "result": {
+          "type": "string",
+          "enum": ["ongoing", "white", "black", "draw"]
+        },
+        "endReason": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "creatorUid",
+        "opponentUid",
+        "friendshipId",
+        "participants",
+        "whiteUid",
+        "blackUid",
+        "whiteUsername",
+        "blackUsername",
+        "whiteElo",
+        "blackElo",
+        "status",
+        "fen",
+        "turn",
+        "movesStr",
+        "lastMoveFrom",
+        "lastMoveTo",
+        "timeControlId",
+        "whiteTimeMs",
+        "blackTimeMs",
+        "winnerUid",
+        "result",
+        "endReason",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Public player profile indexed by Firebase UID."
+    },
+    "/users/{userId}/matches/{matchId}": {
+      "schema": { "$ref": "#/entities/MatchRecord" },
+      "description": "Completed match history subcollection owned by the player."
+    },
+    "/usernames/{usernameLower}": {
+      "schema": { "$ref": "#/entities/UsernameClaim" },
+      "description": "Unique lowercase username lookup index."
+    },
+    "/friendships/{friendshipId}": {
+      "schema": { "$ref": "#/entities/Friendship" },
+      "description": "Friend request and accepted friendship documents."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/FriendGame" },
+      "description": "Real-time chess game rooms between friends."
+    }
+  }
+}

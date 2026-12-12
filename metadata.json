@@ -1,0 +1,6 @@
+{
+  "name": "Chess Ultimate",
+  "description": "Play against 11 Elo-rated bots from 200 to 3000 Elo, challenge friends online, and analyze every move.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

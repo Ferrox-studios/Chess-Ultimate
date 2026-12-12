@@ -1,0 +1,344 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUsername(u) {
+      return u is string && u.size() >= 3 && u.size() <= 20 && u.matches('^[a-zA-Z0-9_]+$');
+    }
+
+    function isValidUsernameLower(u) {
+      return u is string && u.size() >= 3 && u.size() <= 20 && u.matches('^[a-z0-9_]+$');
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll([
+        'uid', 'username', 'usernameLower', 'elo', 'peakElo',
+        'gamesPlayed', 'wins', 'draws', 'losses', 'beatenBotIds',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'uid', 'username', 'usernameLower', 'elo', 'peakElo',
+        'gamesPlayed', 'wins', 'draws', 'losses', 'beatenBotIds',
+        'createdAt', 'updatedAt'
+      ])
+      && data.uid == userId
+      && isValidId(data.uid)
+      && isValidUsername(data.username)
+      && isValidUsernameLower(data.usernameLower)
+      && data.username.lower() == data.usernameLower
+      && data.elo is int && data.elo >= 100 && data.elo <= 4000
+      && data.peakElo is int && data.peakElo >= 100 && data.peakElo <= 4000
+      && data.gamesPlayed is int && data.gamesPlayed >= 0 && data.gamesPlayed <= 1000000
+      && data.wins is int && data.wins >= 0 && data.wins <= 1000000
+      && data.draws is int && data.draws >= 0 && data.draws <= 1000000
+      && data.losses is int && data.losses >= 0 && data.losses <= 1000000
+      && data.beatenBotIds is list && data.beatenBotIds.size() <= 20
+      && (data.beatenBotIds.size() == 0 || data.beatenBotIds[0] is string)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidUsernameClaim(data, usernameLower) {
+      return data.keys().hasAll(['uid', 'username', 'createdAt'])
+      && data.keys().hasOnly(['uid', 'username', 'createdAt'])
+      && data.uid == request.auth.uid
+      && isValidId(data.uid)
+      && isValidUsername(data.username)
+      && isValidUsernameLower(usernameLower)
+      && data.username.lower() == usernameLower
+      && data.createdAt == request.time;
+    }
+
+    function isValidMatchRecord(data, userId) {
+      return data.keys().hasAll([
+        'ownerUid', 'opponentName', 'opponentType', 'opponentElo',
+        'playerColor', 'result', 'reason', 'eloBefore', 'eloAfter',
+        'delta', 'movesStr', 'movesCount', 'createdAt'
+      ])
+      && data.keys().hasOnly([
+        'ownerUid', 'opponentName', 'opponentType', 'opponentElo',
+        'playerColor', 'result', 'reason', 'eloBefore', 'eloAfter',
+        'delta', 'movesStr', 'movesCount', 'createdAt'
+      ])
+      && data.ownerUid == userId
+      && isValidId(data.ownerUid)
+      && data.opponentName is string && data.opponentName.size() >= 1 && data.opponentName.size() <= 40
+      && data.opponentType in ['bot', 'friend']
+      && data.opponentElo is int && data.opponentElo >= 100 && data.opponentElo <= 4000
+      && data.playerColor in ['w', 'b']
+      && data.result in ['win', 'draw', 'loss']
+      && data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 80
+      && data.eloBefore is int && data.eloBefore >= 100 && data.eloBefore <= 4000
+      && data.eloAfter is int && data.eloAfter >= 100 && data.eloAfter <= 4000
+      && data.delta is int && data.delta >= -200 && data.delta <= 200
+      && data.movesStr is string && data.movesStr.size() <= 4000
+      && data.movesCount is int && data.movesCount >= 0 && data.movesCount <= 1000
+      && data.createdAt == request.time;
+    }
+
+    function isValidFriendship(data, friendshipId) {
+      return data.keys().hasAll([
+        'user1Uid', 'user2Uid', 'user1Username', 'user2Username',
+        'participants', 'requesterUid', 'recipientUid', 'status',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'user1Uid', 'user2Uid', 'user1Username', 'user2Username',
+        'participants', 'requesterUid', 'recipientUid', 'status',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.user1Uid)
+      && isValidId(data.user2Uid)
+      && data.user1Uid < data.user2Uid
+      && friendshipId == (data.user1Uid + '_' + data.user2Uid)
+      && isValidUsername(data.user1Username)
+      && isValidUsername(data.user2Username)
+      && data.participants is list
+      && data.participants.size() == 2
+      && data.participants[0] == data.user1Uid
+      && data.participants[1] == data.user2Uid
+      && (data.requesterUid == data.user1Uid || data.requesterUid == data.user2Uid)
+      && (data.recipientUid == data.user1Uid || data.recipientUid == data.user2Uid)
+      && data.requesterUid != data.recipientUid
+      && data.status in ['pending', 'accepted']
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidFriendGame(data) {
+      return data.keys().hasAll([
+        'creatorUid', 'opponentUid', 'friendshipId', 'participants',
+        'whiteUid', 'blackUid', 'whiteUsername', 'blackUsername',
+        'whiteElo', 'blackElo', 'status', 'fen', 'turn', 'movesStr',
+        'lastMoveFrom', 'lastMoveTo', 'timeControlId',
+        'whiteTimeMs', 'blackTimeMs', 'winnerUid', 'result', 'endReason',
+        'createdAt', 'updatedAt'
+      ])
+      && data.keys().hasOnly([
+        'creatorUid', 'opponentUid', 'friendshipId', 'participants',
+        'whiteUid', 'blackUid', 'whiteUsername', 'blackUsername',
+        'whiteElo', 'blackElo', 'status', 'fen', 'turn', 'movesStr',
+        'lastMoveFrom', 'lastMoveTo', 'timeControlId',
+        'whiteTimeMs', 'blackTimeMs', 'winnerUid', 'result', 'endReason',
+        'createdAt', 'updatedAt'
+      ])
+      && isValidId(data.creatorUid)
+      && isValidId(data.opponentUid)
+      && data.creatorUid != data.opponentUid
+      && isValidId(data.friendshipId)
+      && data.participants is list
+      && data.participants.size() == 2
+      && data.participants[0] == data.creatorUid
+      && data.participants[1] == data.opponentUid
+      && (data.whiteUid == data.creatorUid || data.whiteUid == data.opponentUid)
+      && (data.blackUid == data.creatorUid || data.blackUid == data.opponentUid)
+      && data.whiteUid != data.blackUid
+      && isValidUsername(data.whiteUsername)
+      && isValidUsername(data.blackUsername)
+      && data.whiteElo is int && data.whiteElo >= 100 && data.whiteElo <= 4000
+      && data.blackElo is int && data.blackElo >= 100 && data.blackElo <= 4000
+      && data.status in ['invited', 'active', 'finished', 'declined']
+      && data.fen is string && data.fen.size() >= 10 && data.fen.size() <= 150
+      && data.turn in ['w', 'b']
+      && data.movesStr is string && data.movesStr.size() <= 4000
+      && data.lastMoveFrom is string && data.lastMoveFrom.size() <= 4
+      && data.lastMoveTo is string && data.lastMoveTo.size() <= 4
+      && data.timeControlId is string && data.timeControlId.size() >= 1 && data.timeControlId.size() <= 24
+      && data.whiteTimeMs is number && data.whiteTimeMs >= 0 && data.whiteTimeMs <= 7200000
+      && data.blackTimeMs is number && data.blackTimeMs >= 0 && data.blackTimeMs <= 7200000
+      && data.winnerUid is string && data.winnerUid.size() <= 128
+      && data.result in ['ongoing', 'white', 'black', 'draw']
+      && data.endReason is string && data.endReason.size() <= 80
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/usernames/$(incoming().usernameLower));
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().username == existing().username
+        && incoming().usernameLower == existing().usernameLower
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'elo', 'peakElo', 'gamesPlayed', 'wins', 'draws', 'losses',
+          'beatenBotIds', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /matches/{matchId} {
+        allow get: if isSignedIn() && isValidId(userId) && isValidId(matchId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId && resource.data.ownerUid == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(matchId)
+          && request.auth.uid == userId
+          && isValidMatchRecord(incoming(), userId);
+        allow update: if false;
+        allow delete: if isVerifiedUser() && isValidId(userId) && isValidId(matchId) && request.auth.uid == userId;
+      }
+    }
+
+    match /usernames/{usernameLower} {
+      allow get: if isSignedIn() && isValidUsernameLower(usernameLower);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidUsernameClaim(incoming(), usernameLower)
+        && !exists(/databases/$(database)/documents/usernames/$(usernameLower));
+      allow update, delete: if false;
+    }
+
+    match /friendships/{friendshipId} {
+      allow get: if isSignedIn()
+        && isValidId(friendshipId)
+        && (existing().user1Uid == request.auth.uid || existing().user2Uid == request.auth.uid);
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow create: if isVerifiedUser()
+        && isValidId(friendshipId)
+        && isValidFriendship(incoming(), friendshipId)
+        && incoming().requesterUid == request.auth.uid
+        && incoming().status == 'pending'
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/users/$(incoming().user1Uid))
+        && exists(/databases/$(database)/documents/users/$(incoming().user2Uid));
+      allow update: if isVerifiedUser()
+        && isValidId(friendshipId)
+        && existing().status == 'pending'
+        && existing().recipientUid == request.auth.uid
+        && isValidFriendship(incoming(), friendshipId)
+        && incoming().status == 'accepted'
+        && incoming().user1Uid == existing().user1Uid
+        && incoming().user2Uid == existing().user2Uid
+        && incoming().user1Username == existing().user1Username
+        && incoming().user2Username == existing().user2Username
+        && incoming().participants == existing().participants
+        && incoming().requesterUid == existing().requesterUid
+        && incoming().recipientUid == existing().recipientUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']);
+      allow delete: if isVerifiedUser()
+        && isValidId(friendshipId)
+        && (existing().user1Uid == request.auth.uid || existing().user2Uid == request.auth.uid);
+    }
+
+    match /games/{gameId} {
+      allow get: if isSignedIn()
+        && isValidId(gameId)
+        && request.auth.uid in existing().participants;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+      allow create: if isVerifiedUser()
+        && isValidId(gameId)
+        && isValidFriendGame(incoming())
+        && incoming().creatorUid == request.auth.uid
+        && incoming().status == 'invited'
+        && incoming().result == 'ongoing'
+        && incoming().winnerUid == ''
+        && incoming().endReason == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/friendships/$(incoming().friendshipId))
+        && get(/databases/$(database)/documents/friendships/$(incoming().friendshipId)).data.status == 'accepted'
+        && request.auth.uid in get(/databases/$(database)/documents/friendships/$(incoming().friendshipId)).data.participants
+        && incoming().opponentUid in get(/databases/$(database)/documents/friendships/$(incoming().friendshipId)).data.participants;
+      allow update: if isVerifiedUser()
+        && isValidId(gameId)
+        && existing().status in ['invited', 'active']
+        && isValidFriendGame(incoming())
+        && incoming().creatorUid == existing().creatorUid
+        && incoming().opponentUid == existing().opponentUid
+        && incoming().friendshipId == existing().friendshipId
+        && incoming().participants == existing().participants
+        && incoming().whiteUid == existing().whiteUid
+        && incoming().blackUid == existing().blackUid
+        && incoming().whiteUsername == existing().whiteUsername
+        && incoming().blackUsername == existing().blackUsername
+        && incoming().whiteElo == existing().whiteElo
+        && incoming().blackElo == existing().blackElo
+        && incoming().timeControlId == existing().timeControlId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Accept invitation
+          (
+            existing().status == 'invited'
+            && request.auth.uid == existing().opponentUid
+            && incoming().status == 'active'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action 2: Decline or cancel invitation
+          (
+            existing().status == 'invited'
+            && request.auth.uid in existing().participants
+            && incoming().status == 'declined'
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+          )
+          ||
+          // Action 3: Active player executes a move (may also finish game via mate/draw)
+          (
+            existing().status == 'active'
+            && ((existing().turn == 'w' && request.auth.uid == existing().whiteUid) || (existing().turn == 'b' && request.auth.uid == existing().blackUid))
+            && incoming().status in ['active', 'finished']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'fen', 'turn', 'movesStr', 'lastMoveFrom', 'lastMoveTo',
+              'whiteTimeMs', 'blackTimeMs', 'status', 'result',
+              'winnerUid', 'endReason', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 4: Resign, timeout claim, or draw agreement while active
+          (
+            existing().status == 'active'
+            && request.auth.uid in existing().participants
+            && incoming().status == 'finished'
+            && incoming().result in ['white', 'black', 'draw']
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'result', 'winnerUid', 'endReason', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+  }
+}
